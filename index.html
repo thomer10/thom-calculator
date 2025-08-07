@@ -2,222 +2,161 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Calculadora de Derivadas Premium</title>
+    <title>Calculadora de Derivadas con Procesos Detallados</title>
     <script src="https://cdn.jsdelivr.net/npm/mathjs@11.7.0/lib/browser/math.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0"></script>
-    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
     <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
     <style>
-        /* Estilos mejorados y responsive */
-        .contenedor-principal {
-            max-width: 1200px;
-            margin: 2rem auto;
-            padding: 2rem;
-            background: #ffffff;
-            border-radius: 12px;
-            box-shadow: 0 8px 30px rgba(0,0,0,0.12);
-        }
-        
-        .panel-entrada {
+        .proceso-container {
             display: grid;
-            grid-template-columns: 1fr auto;
-            gap: 1rem;
-            margin-bottom: 2rem;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin: 2rem 0;
         }
         
-        #entrada-funcion {
-            padding: 1rem;
-            border: 2px solid #e0e0e0;
-            border-radius: 8px;
-            font-size: 1.1rem;
+        .paso-derivacion {
+            background: #f8f9fa;
+            padding: 1.5rem;
+            border-radius: 10px;
+            margin: 1rem 0;
         }
         
-        .boton-calcular {
-            background: #2c3e50;
-            color: white;
-            border: none;
-            padding: 1rem 2rem;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: all 0.3s ease;
+        .regla-aplicada {
+            color: #2c3e50;
+            font-weight: bold;
+            margin: 0.5rem 0;
         }
     </style>
 </head>
 <body>
-    <div class="contenedor-principal">
-        <div class="panel-entrada">
-            <input type="text" id="entrada-funcion" placeholder="Ej: ln(x^2) + sqrt(x) * sin(x)">
-            <button class="boton-calcular" onclick="calcularDerivada()">Calcular</button>
-        </div>
+    <div class="container">
+        <h1>Calculadora de Derivadas con Proceso Matemático</h1>
+        <input type="text" id="funcionInput" placeholder="Ingrese función (ej: e^(2x)*sin(x))">
+        <button onclick="calcularConProceso()">Calcular</button>
         
-        <div class="resultados-container">
-            <div class="graficos-container">
-                <canvas id="grafico-comportamiento"></canvas>
-                <canvas id="grafico-derivada"></canvas>
-            </div>
-            <div id="detalles-calculo"></div>
+        <div class="proceso-container">
+            <div id="procesoCorto" class="proceso-seccion"></div>
+            <div id="procesoLargo" class="proceso-seccion"></div>
         </div>
     </div>
 
     <script>
-        let graficoComportamiento = null;
-        let graficoDerivada = null;
-        const PRECISION = 1e-6;
-
-        function calcularDerivada() {
+        function calcularConProceso() {
+            const funcion = document.getElementById('funcionInput').value;
             try {
-                const funcion = validarEntrada(document.getElementById('entrada-funcion').value);
-                const derivadaAnalitica = calcularDerivadaAnalitica(funcion);
-                const derivadaNumerica = x => calcularDerivadaNumerica(funcion, x);
+                const { derivada, pasosCortos } = metodoCorto(funcion);
+                const pasosLargos = metodoLargo(funcion);
                 
-                actualizarGraficos(funcion, derivadaAnalitica, derivadaNumerica);
-                mostrarProcesoDetallado(funcion, derivadaAnalitica);
+                mostrarProceso('procesoCorto', 'Método Rápido (Reglas de Derivación)', pasosCortos);
+                mostrarProceso('procesoLargo', 'Método por Definición', pasosLargos);
                 
             } catch (error) {
-                mostrarError(error.message);
+                console.error(error);
             }
         }
 
-        function validarEntrada(funcion) {
-            const patronValido = /^[x0-9\+\-\*\/\^\.()e sincostanloglnsqrtabs, ]+$/i;
-            if (!patronValido.test(funcion)) {
-                throw new Error('Expresión no válida. Use solo operaciones matemáticas estándar.');
-            }
+        function metodoCorto(funcion) {
+            const node = math.parse(funcion);
+            let pasos = [];
             
-            try {
-                math.compile(funcion);
-                return funcion;
-            } catch {
-                throw new Error('Error en la sintaxis de la función');
-            }
-        }
-
-        function calcularDerivadaAnalitica(funcion) {
-            try {
-                const arbol = math.parse(funcion);
-                return math.derivative(arbol, 'x').toString();
-            } catch (error) {
-                throw new Error('No se puede derivar esta función analíticamente');
-            }
-        }
-
-        function calcularDerivadaNumerica(funcion, x) {
-            const f = math.compile(funcion);
-            const h = Math.max(1e-8, 1e-8 * Math.abs(x));
+            // Analizar estructura de la función
+            const derivada = derivarPorPasos(node, pasos);
             
-            try {
-                const f_plus = f.evaluate({x: x + h});
-                const f_minus = f.evaluate({x: x - h});
-                return (f_plus - f_minus) / (2 * h);
-            } catch {
-                return NaN;
-            }
-        }
-
-        function actualizarGraficos(funcionOriginal, derivadaAnalitica, derivadaNumerica) {
-            const datosOriginal = generarDatos(funcionOriginal, -5, 5, 0.1);
-            const datosAnalitica = generarDatos(derivadaAnalitica, -5, 5, 0.1);
-            const datosNumerica = Array.from({length: 100}, (_, i) => {
-                const x = -5 + (i * 0.1);
-                return {x: x, y: derivadaNumerica(x)};
-            });
-
-            actualizarGraficoComportamiento(datosOriginal, datosAnalitica, datosNumerica);
-            actualizarGraficoDerivada(datosAnalitica, datosNumerica);
-        }
-
-        function actualizarGraficoComportamiento(datosOriginal, datosAnalitica, datosNumerica) {
-            const ctx = document.getElementById('grafico-comportamiento').getContext('2d');
-            
-            if (graficoComportamiento) graficoComportamiento.destroy();
-            
-            graficoComportamiento = new Chart(ctx, {
-                type: 'line',
-                data: {
-                    datasets: [{
-                        label: 'Función Original',
-                        data: datosOriginal,
-                        borderColor: '#e74c3c',
-                        tension: 0.2,
-                        pointRadius: 0
-                    }, {
-                        label: 'Derivada Analítica',
-                        data: datosAnalitica,
-                        borderColor: '#3498db',
-                        tension: 0.2,
-                        pointRadius: 0
-                    }, {
-                        label: 'Derivada Numérica',
-                        data: datosNumerica,
-                        borderColor: '#2ecc71',
-                        borderDash: [5,5],
-                        tension: 0.2,
-                        pointRadius: 0
-                    }]
-                },
-                options: configuracionGrafico('Comportamiento de Función y Derivadas')
-            });
-        }
-
-        function configuracionGrafico(titulo) {
             return {
-                responsive: true,
-                plugins: {
-                    legend: {position: 'top'},
-                    title: {display: true, text: titulo},
-                    zoom: {zoom: {wheel: {enabled: true}, mode: 'xy'}}
-                },
-                scales: {
-                    x: {title: {display: true, text: 'x'}},
-                    y: {title: {display: true, text: 'y'}}
-                }
+                derivada: derivada.toString(),
+                pasosCortos: pasos
             };
         }
 
-        function generarDatos(funcion, inicio, fin, paso) {
-            const f = math.compile(funcion);
-            const datos = [];
-            
-            for (let x = inicio; x <= fin; x += paso) {
-                try {
-                    const y = f.evaluate({x: x});
-                    datos.push({x: x, y: y});
-                } catch {
-                    datos.push({x: x, y: NaN});
-                }
+        function derivarPorPasos(node, pasos) {
+            switch(node.type) {
+                case 'OperatorNode':
+                    return manejarOperador(node, pasos);
+                case 'FunctionNode':
+                    return manejarFuncion(node, pasos);
+                case 'SymbolNode':
+                    return manejarSimbolo(node, pasos);
+                case 'ParenthesisNode':
+                    return derivarPorPasos(node.content, pasos);
+                default:
+                    throw new Error('Tipo de nodo no soportado');
             }
-            return datos;
         }
 
-        function mostrarProcesoDetallado(funcionOriginal, derivada) {
-            const contenedor = document.getElementById('detalles-calculo');
-            contenedor.innerHTML = `
-                <div class="proceso-detallado">
-                    <h3>Proceso de Derivación</h3>
-                    <p>Función original: \[ f(x) = ${funcionOriginal} \]</p>
-                    <p>Derivada calculada: \[ f'(x) = ${math.parse(derivada).toTex()} \]</p>
-                    <div class="verificacion">
-                        <h4>Verificación de Resultados</h4>
-                        <p>Comparación entre métodos analítico y numérico:</p>
-                        <div id="tabla-comparacion"></div>
-                    </div>
-                </div>
-            `;
+        function manejarOperador(node, pasos) {
+            const [left, right] = node.args;
+            let regla = '';
+            let paso = '';
+
+            switch(node.op) {
+                case '+':
+                case '-':
+                    regla = 'Linealidad de la derivada';
+                    paso = `\\frac{d}{dx}[${left}] ${node.op} \\frac{d}{dx}[${right}]`;
+                    break;
+                case '*':
+                    regla = 'Regla del Producto';
+                    paso = `\\frac{d}{dx}[${left}] \\cdot ${right} + ${left} \\cdot \\frac{d}{dx}[${right}]`;
+                    break;
+                case '/':
+                    regla = 'Regla del Cociente';
+                    paso = `\\frac{${right} \\cdot \\frac{d}{dx}[${left}] - ${left} \\cdot \\frac{d}{dx}[${right}]}{(${right})^2}`;
+                    break;
+                case '^':
+                    regla = 'Regla de la Potencia';
+                    paso = `${right} \\cdot ${left}^{${right-1}} \\cdot \\frac{d}{dx}[${left}]`;
+                    break;
+            }
+
+            pasos.push({
+                regla: regla,
+                expresion: `\\frac{d}{dx}[${node}] = ${paso}`
+            });
+
+            return math.derivative(node, 'x');
+        }
+
+        function metodoLargo(funcion) {
+            const h = 0.0001;
+            const pasos = [];
             
-            generarTablaComparacion();
+            pasos.push(`Fórmula del límite:<br>
+                \\[f'(x) = \\lim_{h \\to 0} \\frac{f(x+h) - f(x-h)}{2h}\\]`);
+            
+            pasos.push(`Valor de h utilizado: ${h.toExponential(2)}`);
+            
+            const xValores = [-2, -1, 0, 1, 2];
+            xValores.forEach(x => {
+                const f = math.compile(funcion);
+                const fPlus = f.evaluate({x: x + h});
+                const fMinus = f.evaluate({x: x - h});
+                const derivada = (fPlus - fMinus) / (2 * h);
+                
+                pasos.push(`Para x = ${x}:<br>
+                    \\[f(${x+h.toFixed(4)}) = ${fPlus.toFixed(4)}\\]<br>
+                    \\[f(${x-h.toFixed(4)}) = ${fMinus.toFixed(4)}\\]<br>
+                    \\[f'(${x}) \\approx \\frac{${fPlus.toFixed(4)} - ${fMinus.toFixed(4)}}{2 \\times ${h.toFixed(4)}} = ${derivada.toFixed(4)}\\]`);
+            });
+
+            return pasos;
+        }
+
+        function mostrarProceso(contenedorId, titulo, pasos) {
+            const contenedor = document.getElementById(contenedorId);
+            let html = `<h2>${titulo}</h2>`;
+            
+            pasos.forEach((paso, index) => {
+                html += `
+                    <div class="paso-derivacion">
+                        <div class="regla-aplicada">Paso ${index + 1}: ${paso.regla || 'Cálculo numérico'}</div>
+                        <div class="expresion-matematica">${paso.expresion || paso}</div>
+                    </div>`;
+            });
+            
+            contenedor.innerHTML = html;
             MathJax.typeset();
-        }
-
-        function generarTablaComparacion() {
-            // Implementar lógica de comparación numérica
-        }
-
-        function mostrarError(mensaje) {
-            const contenedor = document.getElementById('detalles-calculo');
-            contenedor.innerHTML = `<div class="error">⚠️ ${mensaje}</div>`;
         }
     </script>
 </body>
 </html>
+
 
