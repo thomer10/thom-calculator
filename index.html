@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Derivadas con Gráficos</title>
+    <script src="https://cdn.jsdelivr.net/npm/mathjs@9.4.4/lib/browser/math.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.0"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        .graficos-container {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            margin-top: 30px;
+        }
+        
+        .grafico-box {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 0 15px rgba(0,0,0,0.1);
+        }
+        
+        canvas {
+            max-height: 400px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Calculadora de Derivadas con Gráficos Interactivos</h1>
+        <input type="text" id="funcion" placeholder="Ingrese función (ej: x^2*sin(x))">
+        <button onclick="calcularYGraficar()">Calcular y Graficar</button>
+        
+        <div class="graficos-container">
+            <div class="grafico-box">
+                <h3>Función Original y su Derivada</h3>
+                <canvas id="graficoPrincipal"></canvas>
+            </div>
+            
+            <div class="grafico-box">
+                <h3>Análisis de la Derivada</h3>
+                <canvas id="graficoDerivada"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let chartPrincipal = null;
+        let chartDerivada = null;
+
+        function calcularYGraficar() {
+            const funcion = document.getElementById('funcion').value;
+            
+            try {
+                const derivada = math.derivative(funcion, 'x').toString();
+                const puntosCriticos = encontrarPuntosCriticos(funcion, derivada);
+                
+                crearGraficoPrincipal(funcion, derivada);
+                crearGraficoAnalisis(derivada, puntosCriticos);
+                
+            } catch (error) {
+                console.error(error);
+            }
+        }
+
+        function crearGraficoPrincipal(funcion, derivada) {
+            const ctx = document.getElementById('graficoPrincipal').getContext('2d');
+            
+            if (chartPrincipal) chartPrincipal.destroy();
+            
+            chartPrincipal = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: generarRango(-10, 10, 0.5),
+                    datasets: [{
+                        label: `f(x) = ${funcion}`,
+                        data: generarDatos(funcion, -10, 10, 0.5),
+                        borderColor: '#e74c3c',
+                        tension: 0.4,
+                        pointRadius: 0
+                    }, {
+                        label: `f'(x) = ${derivada}`,
+                        data: generarDatos(derivada, -10, 10, 0.5),
+                        borderColor: '#3498db',
+                        tension: 0.4,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        zoom: {
+                            zoom: {
+                                wheel: { enabled: true },
+                                pinch: { enabled: true },
+                                mode: 'xy'
+                            },
+                            pan: {
+                                enabled: true,
+                                mode: 'xy'
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { title: { display: true, text: 'Eje X' }},
+                        y: { title: { display: true, text: 'Eje Y' }}
+                    }
+                }
+            });
+        }
+
+        function crearGraficoAnalisis(derivada, puntosCriticos) {
+            const ctx = document.getElementById('graficoDerivada').getContext('2d');
+            
+            if (chartDerivada) chartDerivada.destroy();
+            
+            chartDerivada = new Chart(ctx, {
+                type: 'scatter',
+                data: {
+                    datasets: [{
+                        label: 'Puntos Críticos',
+                        data: puntosCriticos,
+                        backgroundColor: '#2ecc71',
+                        pointRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        x: { title: { display: true, text: 'Eje X' }},
+                        y: { title: { display: true, text: "f'(x)" }}
+                    },
+                    plugins: {
+                        annotation: {
+                            annotations: puntosCriticos.map(punto => ({
+                                type: 'line',
+                                xMin: punto.x,
+                                xMax: punto.x,
+                                yMin: -100,
+                                yMax: 100,
+                                borderColor: 'rgba(46, 204, 113, 0.5)',
+                                borderWidth: 2
+                            }))
+                        }
+                    }
+                }
+            });
+        }
+
+       
